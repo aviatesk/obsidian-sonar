@@ -9,6 +9,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Diff:
 [`0.1.7...HEAD`](https://github.com/aviatesk/obsidian-sonar/compare/0.1.7...HEAD)
 
+### Changed
+
+- Models are now stored in the Hugging Face cache (`~/.cache/huggingface/hub/`
+  by default), which llama.cpp has used for `-hf` downloads since March 2026
+  (ggml-org/llama.cpp#20775). Models downloaded by Sonar and by a recent
+  `llama-server -hf` or `llama download` are now shared. Sonar loads models by
+  path, so older llama.cpp builds keep working; only the sharing of downloads
+  needs a recent build. Models in the previous location
+  (`~/Library/Caches/llama.cpp/` on macOS) are no longer used and are downloaded
+  again on first use; the old files can be deleted.
+
+### Fixed
+
+- An interrupted model download no longer leaves a truncated file that is
+  treated as a cached model. The download is resumed on the next attempt.
+
 ## 0.1.7
 
 Diff:

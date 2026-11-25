@@ -1,10 +1,8 @@
 import type { ChildProcess } from 'child_process';
 import type { ConfigManager } from './ConfigManager';
 import { WithLogging } from './WithLogging';
+import { downloadModel, findCachedModel } from './hfCache';
 import {
-  isModelCached,
-  downloadModel,
-  getModelCachePath,
   findAvailablePort,
   killServerProcess,
   startLlamaServer,
@@ -27,6 +25,7 @@ export class LlamaCppReranker extends WithLogging {
   protected readonly componentName = 'LlamaCppReranker';
 
   private serverProcess: ChildProcess | null = null;
+  private modelPath: string | null = null;
   private port: number | null = null;
   private exitHandlerBound: (() => void) | null = null;
   private _status: ModelStatus = 'uninitialized';
@@ -70,7 +69,8 @@ export class LlamaCppReranker extends WithLogging {
     try {
       this.log(`Initializing with model: ${this.modelRepo}/${this.modelFile}`);
 
-      if (!isModelCached(this.modelRepo, this.modelFile)) {
+      let modelPath = findCachedModel(this.modelRepo, this.modelFile);
+      if (!modelPath) {
         const modelId = `${this.modelRepo}/${this.modelFile}`;
 
         // Ask for confirmation before downloading
@@ -85,16 +85,21 @@ export class LlamaCppReranker extends WithLogging {
         }
 
         this.log(`Model not found in cache, downloading...`);
-        await downloadModel(this.modelRepo, this.modelFile, progress => {
-          if (progress.status === 'progress') {
-            const percent = progress.percent.toFixed(0);
-            this.log(`Downloading: ${percent}%`);
+        modelPath = await downloadModel(
+          this.modelRepo,
+          this.modelFile,
+          progress => {
+            if (progress.status === 'progress') {
+              const percent = progress.percent.toFixed(0);
+              this.log(`Downloading: ${percent}%`);
+            }
           }
-        });
-        this.log(`Model downloaded`);
+        );
+        this.log(`Downloaded model to ${modelPath}`);
       } else {
-        this.log(`Using cached model`);
+        this.log(`Using cached model: ${modelPath}`);
       }
+      this.modelPath = modelPath;
 
       this.port = await findAvailablePort();
       this.log(`Selected port: ${this.port}`);
@@ -125,14 +130,15 @@ export class LlamaCppReranker extends WithLogging {
     if (!this.port) {
       throw new Error('Port not selected');
     }
-
-    const modelPath = getModelCachePath(this.modelRepo, this.modelFile);
+    if (!this.modelPath) {
+      throw new Error('Model path not resolved');
+    }
 
     this.log(`Starting llama.cpp reranker server (port: ${this.port})...`);
 
     const args = [
       '--model',
-      modelPath,
+      this.modelPath,
       '--port',
       this.port.toString(),
       '--reranking',

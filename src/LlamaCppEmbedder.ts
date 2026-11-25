@@ -3,10 +3,8 @@ import type { ConfigManager } from './ConfigManager';
 import { sonarState, type ModelStatus } from './SonarState';
 import { WithLogging } from './WithLogging';
 import { progressiveWait } from './utils';
+import { downloadModel, findCachedModel } from './hfCache';
 import {
-  isModelCached,
-  downloadModel,
-  getModelCachePath,
   findAvailablePort,
   llamaServerTokenize,
   llamaServerDetokenize,
@@ -26,6 +24,7 @@ export class LlamaCppEmbedder extends WithLogging {
 
   private _status: ModelStatus = 'uninitialized';
   private serverProcess: ChildProcess | null = null;
+  private modelPath: string | null = null;
   private port: number | null = null;
   private exitHandlerBound: (() => void) | null = null;
   private healthCheckInterval: NodeJS.Timeout | null = null;
@@ -102,7 +101,8 @@ export class LlamaCppEmbedder extends WithLogging {
   private async startInitialization(): Promise<void> {
     this.log(`Initializing with model: ${this.modelRepo}/${this.modelFile}`);
 
-    if (!isModelCached(this.modelRepo, this.modelFile)) {
+    let modelPath = findCachedModel(this.modelRepo, this.modelFile);
+    if (!modelPath) {
       const modelId = `${this.modelRepo}/${this.modelFile}`;
 
       if (this.confirmDownload) {
@@ -116,16 +116,21 @@ export class LlamaCppEmbedder extends WithLogging {
       }
 
       this.log(`Model not found in cache, downloading...`);
-      await downloadModel(this.modelRepo, this.modelFile, progress => {
-        if (progress.status === 'progress') {
-          const percent = progress.percent.toFixed(0);
-          this.updateStatusBar(`Loading: ${percent}%`);
+      modelPath = await downloadModel(
+        this.modelRepo,
+        this.modelFile,
+        progress => {
+          if (progress.status === 'progress') {
+            const percent = progress.percent.toFixed(0);
+            this.updateStatusBar(`Loading: ${percent}%`);
+          }
         }
-      });
-      this.log(`Model downloaded`);
+      );
+      this.log(`Downloaded model to ${modelPath}`);
     } else {
-      this.log(`Using cached model`);
+      this.log(`Using cached model: ${modelPath}`);
     }
+    this.modelPath = modelPath;
 
     this.port = await findAvailablePort();
     this.log(`Selected port: ${this.port}`);
@@ -207,8 +212,9 @@ export class LlamaCppEmbedder extends WithLogging {
     if (!this.port) {
       throw new Error('Port not selected');
     }
-
-    const modelPath = getModelCachePath(this.modelRepo, this.modelFile);
+    if (!this.modelPath) {
+      throw new Error('Model path not resolved');
+    }
 
     const maxChunkSize = this.configManager.get('maxChunkSize');
     const chunkOverlap = this.configManager.get('chunkOverlap');
@@ -221,7 +227,7 @@ export class LlamaCppEmbedder extends WithLogging {
 
     const args = [
       '--model',
-      modelPath,
+      this.modelPath,
       '--port',
       this.port.toString(),
       '--embedding',

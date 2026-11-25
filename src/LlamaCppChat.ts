@@ -4,10 +4,8 @@ import { sonarState } from './SonarState';
 import { WithLogging } from './WithLogging';
 
 type ModelStatus = 'uninitialized' | 'initializing' | 'ready' | 'failed';
+import { downloadModel, findCachedModel } from './hfCache';
 import {
-  isModelCached,
-  downloadModel,
-  getModelCachePath,
   findAvailablePort,
   killServerProcess,
   startLlamaServer,
@@ -45,6 +43,7 @@ export class LlamaCppChat extends WithLogging {
   protected readonly componentName = 'LlamaCppChat';
 
   private serverProcess: ChildProcess | null = null;
+  private modelPath: string | null = null;
   private port: number | null = null;
   private exitHandlerBound: (() => void) | null = null;
   private _status: ModelStatus = 'uninitialized';
@@ -79,7 +78,8 @@ export class LlamaCppChat extends WithLogging {
       this.log(`Initializing with model: ${this.modelRepo}/${this.modelFile}`);
       this.updateStatusBar('Chat: Initializing...');
 
-      if (!isModelCached(this.modelRepo, this.modelFile)) {
+      let modelPath = findCachedModel(this.modelRepo, this.modelFile);
+      if (!modelPath) {
         const modelId = `${this.modelRepo}/${this.modelFile}`;
 
         // Ask for confirmation before downloading
@@ -94,16 +94,21 @@ export class LlamaCppChat extends WithLogging {
         }
 
         this.log(`Model not found in cache, downloading...`);
-        await downloadModel(this.modelRepo, this.modelFile, progress => {
-          if (progress.status === 'progress') {
-            const percent = progress.percent.toFixed(0);
-            this.updateStatusBar(`Chat: Loading ${percent}%`);
+        modelPath = await downloadModel(
+          this.modelRepo,
+          this.modelFile,
+          progress => {
+            if (progress.status === 'progress') {
+              const percent = progress.percent.toFixed(0);
+              this.updateStatusBar(`Chat: Loading ${percent}%`);
+            }
           }
-        });
-        this.log(`Model downloaded`);
+        );
+        this.log(`Downloaded model to ${modelPath}`);
       } else {
-        this.log(`Using cached model`);
+        this.log(`Using cached model: ${modelPath}`);
       }
+      this.modelPath = modelPath;
 
       this.port = await findAvailablePort();
       this.log(`Selected port: ${this.port}`);
@@ -128,14 +133,15 @@ export class LlamaCppChat extends WithLogging {
     if (!this.port) {
       throw new Error('Port not selected');
     }
-
-    const modelPath = getModelCachePath(this.modelRepo, this.modelFile);
+    if (!this.modelPath) {
+      throw new Error('Model path not resolved');
+    }
 
     this.log(`Starting llama.cpp chat server (port: ${this.port})...`);
 
     const args = [
       '--model',
-      modelPath,
+      this.modelPath,
       '--port',
       this.port.toString(),
       '--ctx-size',

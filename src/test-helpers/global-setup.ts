@@ -1,4 +1,4 @@
-import { isModelCached, downloadModel } from '../llamaCppUtils';
+import { downloadModel, findCachedModel } from '../hfCache';
 import { DEFAULT_SETTINGS } from '../config';
 
 /**
@@ -10,7 +10,7 @@ export async function setup() {
 
   const modelRepo = DEFAULT_SETTINGS.llamaEmbedderModelRepo;
   const modelFile = DEFAULT_SETTINGS.llamaEmbedderModelFile;
-  if (!isModelCached(modelRepo, modelFile)) {
+  if (!findCachedModel(modelRepo, modelFile)) {
     console.log(
       `[llama.cpp] Downloading model file: ${modelRepo}/${modelFile}...`
     );

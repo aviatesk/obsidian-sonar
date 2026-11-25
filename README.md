@@ -59,6 +59,11 @@ cmake --build build --config Release
 # Binaries are in ./build/bin/
 ```
 
+Keep llama.cpp up to date (`brew upgrade llama.cpp` or
+`winget upgrade llama.cpp`). Newer models, such as the default chat model
+(Qwen3.5), need a recent build, and builds from March 2026 on share downloaded
+models with Sonar.
+
 ### 2. Install the plugin
 
 You can install Sonar either via
@@ -132,10 +137,11 @@ locally in an IndexedDB database along with a BM25 index for hybrid search.
 
 - **Embedder model**[^model-change]: Specify model repository and file. Default:
   [`ggml-org/bge-m3-Q8_0-GGUF`](https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF).
-  Models are cached in `~/Library/Caches/llama.cpp/` (macOS),
-  `~/.cache/llama.cpp/` (Linux), or `%LOCALAPPDATA%\llama.cpp` (Windows). If a
-  model is not cached, a confirmation dialog will ask you to permit the
-  download.
+  Models are cached in the Hugging Face cache (`~/.cache/huggingface/hub/` by
+  default, or the directory set by `HF_HUB_CACHE` or `HF_HOME`), the same cache
+  that llama.cpp builds from March 2026 on use for `llama-server -hf`, so a
+  model downloaded by either is shared. If a model is not cached, a confirmation
+  dialog will ask you to permit the download.
 - **Index path**: Limit indexing to a specific folder (e.g., `notes/`). Leave
   empty to index the entire vault.
 - **Excluded paths**: Comma-separated list of paths to exclude from indexing
