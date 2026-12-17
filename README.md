@@ -61,7 +61,7 @@ cmake --build build --config Release
 
 Keep llama.cpp up to date (`brew upgrade llama.cpp` or
 `winget upgrade llama.cpp`). Newer models, such as the default chat model
-(Qwen3.5), need a recent build, and builds from March 2026 on share downloaded
+(Qwen3.6), need a recent build, and builds from March 2026 on share downloaded
 models with Sonar.
 
 ### 2. Install the plugin
@@ -263,7 +263,8 @@ whisper.cpp ([setup](#audio-transcription)).
 **Configuration** (in **Settings → Sonar**):
 
 - **Chat model**[^model-change]: Specify model repository and file. Default:
-  [`bartowski/Qwen3-8B-GGUF`](https://huggingface.co/bartowski/Qwen3-8B-GGUF)
+  [`unsloth/Qwen3.6-35B-A3B-GGUF`](https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF)
+  (`Qwen3.6-35B-A3B-UD-IQ4_XS.gguf`)
 
 #### Tools
 
@@ -354,9 +355,9 @@ and developed with their support.
 <!-- Foot notes -->
 
 [^RAM-recommendation]:
-    The default models (BGE-M3 for embeddings, Qwen3-8B for chat) require
-    substantial memory. You can configure smaller models in settings to run on
-    machines with less RAM.
+    The default models (BGE-M3 for embeddings, Qwen3.6-35B-A3B for chat) require
+    substantial memory; the chat model alone needs about 18 GB. You can
+    configure smaller models in settings to run on machines with less RAM.
 
 [^GPU-recommendation]:
     GPU acceleration significantly improves performance for both indexing

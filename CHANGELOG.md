@@ -20,6 +20,12 @@ Diff:
   (`~/Library/Caches/llama.cpp/` on macOS) are no longer used and are downloaded
   again on first use; the old files can be deleted.
 
+- Default chat model updated from Qwen3.5-9B to Qwen3.6-35B-A3B
+  (`unsloth/Qwen3.6-35B-A3B-GGUF`, `Qwen3.6-35B-A3B-UD-IQ4_XS.gguf`, 17.7 GB).
+  It is a mixture-of-experts model with about 3B active parameters per token, so
+  it generates quickly, but it needs about 18 GB of GPU memory. On machines with
+  less, set a smaller model in Settings → Sonar.
+
 ### Fixed
 
 - An interrupted model download no longer leaves a truncated file that is
