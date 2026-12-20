@@ -92,7 +92,6 @@ export function createRetrievalBenchmarkSettings(
     slider
       .setLimits(10, 1000, 10)
       .setValue(configManager.get('benchmarkTopK'))
-      .setDynamicTooltip()
       .onChange(
         async value => await configManager.set('benchmarkTopK', value)
       )

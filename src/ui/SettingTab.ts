@@ -320,7 +320,6 @@ Supports:
       slider
         .setLimits(1, 128, 1)
         .setValue(this.configManager.get('indexingBatchSize'))
-        .setDynamicTooltip()
         .onChange(
           async value =>
             await this.configManager.set('indexingBatchSize', value)
@@ -445,7 +444,6 @@ This is the final number after chunk aggregation:
       slider
         .setLimits(1, 20, 1)
         .setValue(this.configManager.get('searchResultsCount'))
-        .setDynamicTooltip()
         .onChange(
           async value =>
             await this.configManager.set('searchResultsCount', value)
@@ -463,7 +461,6 @@ This is the final number after chunk aggregation:
       slider
         .setLimits(500, 10000, 500)
         .setValue(this.configManager.get('relatedNotesDebounceMs'))
-        .setDynamicTooltip()
         .onChange(
           async value =>
             await this.configManager.set('relatedNotesDebounceMs', value)
@@ -493,7 +490,6 @@ This is the final number after chunk aggregation:
       slider
         .setLimits(64, 2048, 64)
         .setValue(this.configManager.get('maxChunkSize'))
-        .setDynamicTooltip()
         .onChange(
           async value => await this.configManager.set('maxChunkSize', value)
         )
@@ -512,7 +508,6 @@ This is the final number after chunk aggregation:
       slider
         .setLimits(0, 256, 8)
         .setValue(this.configManager.get('chunkOverlap'))
-        .setDynamicTooltip()
         .onChange(
           async value => await this.configManager.set('chunkOverlap', value)
         )
@@ -674,7 +669,6 @@ This is the final number after chunk aggregation:
       slider
         .setLimits(256, 16384, 256)
         .setValue(this.configManager.get('chatMaxTokens'))
-        .setDynamicTooltip()
         .onChange(
           async value => await this.configManager.set('chatMaxTokens', value)
         )
@@ -710,7 +704,6 @@ Higher values allow more thorough research but may increase response time.`
       slider
         .setLimits(1, 10, 1)
         .setValue(this.configManager.get('agentMaxIterations'))
-        .setDynamicTooltip()
         .onChange(
           async value =>
             await this.configManager.set('agentMaxIterations', value)
@@ -755,7 +748,6 @@ This content is included in the system prompt to help the assistant understand y
       slider
         .setLimits(512, 16384, 512)
         .setValue(this.configManager.get('contextTokenBudget'))
-        .setDynamicTooltip()
         .onChange(
           async value =>
             await this.configManager.set('contextTokenBudget', value)
@@ -857,7 +849,6 @@ See the plugin documentation for script format and examples.`
       slider
         .setLimits(0.0, 1.5, 0.1)
         .setValue(this.configManager.get('chatTemperature'))
-        .setDynamicTooltip()
         .onChange(
           async value => await this.configManager.set('chatTemperature', value)
         )
@@ -874,7 +865,6 @@ See the plugin documentation for script format and examples.`
       slider
         .setLimits(0.5, 1.0, 0.05)
         .setValue(this.configManager.get('chatTopP'))
-        .setDynamicTooltip()
         .onChange(
           async value => await this.configManager.set('chatTopP', value)
         )
@@ -893,7 +883,6 @@ Use with top-p for finer control, or set top-p to \`1.0\` to use top-k alone.`
       slider
         .setLimits(0, 100, 5)
         .setValue(this.configManager.get('chatTopK'))
-        .setDynamicTooltip()
         .onChange(
           async value => await this.configManager.set('chatTopK', value)
         )
@@ -912,7 +901,6 @@ Use with top-p for finer control, or set top-p to \`1.0\` to use top-k alone.`
       slider
         .setLimits(0.0, 2.0, 0.1)
         .setValue(this.configManager.get('chatPresencePenalty'))
-        .setDynamicTooltip()
         .onChange(
           async value =>
             await this.configManager.set('chatPresencePenalty', value)
@@ -942,7 +930,6 @@ Queries are constructed from the current note filename and content:
       slider
         .setLimits(32, 512, 16)
         .setValue(this.configManager.get('maxQueryTokens'))
-        .setDynamicTooltip()
         .onChange(
           async value => await this.configManager.set('maxQueryTokens', value)
         )
@@ -1017,7 +1004,6 @@ Queries are constructed from the current note filename and content:
       slider
         .setLimits(1, 10, 1)
         .setValue(this.configManager.get('aggM'))
-        .setDynamicTooltip()
         .onChange(async value => await this.configManager.set('aggM', value))
     );
 
@@ -1034,7 +1020,6 @@ Queries are constructed from the current note filename and content:
       slider
         .setLimits(1, 10, 1)
         .setValue(this.configManager.get('aggL'))
-        .setDynamicTooltip()
         .onChange(async value => await this.configManager.set('aggL', value))
     );
 
@@ -1053,7 +1038,6 @@ Formula: \`w_i = decay^i\` for i-th chunk:
       slider
         .setLimits(0.5, 1.0, 0.01)
         .setValue(this.configManager.get('aggDecay'))
-        .setDynamicTooltip()
         .onChange(
           async value => await this.configManager.set('aggDecay', value)
         )
@@ -1074,7 +1058,6 @@ Formula: \`score = sum(1/(k + rank))\`:
       slider
         .setLimits(1, 100, 1)
         .setValue(this.configManager.get('aggRrfK'))
-        .setDynamicTooltip()
         .onChange(async value => await this.configManager.set('aggRrfK', value))
     );
 
@@ -1095,7 +1078,6 @@ Larger values increase recall but may add noise; smaller values focus on high-qu
       slider
         .setLimits(1, 50, 1)
         .setValue(this.configManager.get('retrievalMultiplier'))
-        .setDynamicTooltip()
         .onChange(
           async value =>
             await this.configManager.set('retrievalMultiplier', value)
@@ -1121,7 +1103,6 @@ Larger values increase recall but may add noise; smaller values focus on high-qu
       slider
         .setLimits(0, 100, 5)
         .setValue(this.configManager.get('statusBarMaxLength'))
-        .setDynamicTooltip()
         .onChange(
           async value =>
             await this.configManager.set('statusBarMaxLength', value)
