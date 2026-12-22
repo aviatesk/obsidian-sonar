@@ -68,7 +68,7 @@
     "svelte-check": "^4.8.0",
     "svelte-eslint-parser": "^1.13.0",
     "svelte-preprocess": "^6.0.5",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.2",
     "vitest": "^5.0.1"
   }
