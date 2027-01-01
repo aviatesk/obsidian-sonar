@@ -620,11 +620,11 @@ This is the final number after chunk aggregation:
     );
     this.renderMarkdownDesc(
       chatModelRepoSetting.descEl,
-      'HuggingFace repository for chat model (e.g., `unsloth/Qwen3.6-35B-A3B-GGUF`).'
+      'HuggingFace repository for chat model (e.g., `unsloth/Qwen4-35B-A3B-GGUF`).'
     );
     chatModelRepoSetting.addText(text =>
       text
-        .setPlaceholder('unsloth/Qwen3.6-35B-A3B-GGUF')
+        .setPlaceholder('unsloth/Qwen4-35B-A3B-GGUF')
         .setValue(this.configManager.get('llamaChatModelRepo'))
         .onChange(
           async value =>
@@ -637,11 +637,11 @@ This is the final number after chunk aggregation:
     );
     this.renderMarkdownDesc(
       chatModelFileSetting.descEl,
-      'GGUF filename for chat model (e.g., `Qwen3.6-35B-A3B-UD-IQ4_XS.gguf`).'
+      'GGUF filename for chat model (e.g., `UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`).'
     );
     chatModelFileSetting.addText(text =>
       text
-        .setPlaceholder('Qwen3.6-35B-A3B-UD-IQ4_XS.gguf')
+        .setPlaceholder('UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf')
         .setValue(this.configManager.get('llamaChatModelFile'))
         .onChange(
           async value =>

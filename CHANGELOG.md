@@ -20,11 +20,14 @@ Diff:
   (`~/Library/Caches/llama.cpp/` on macOS) are no longer used and are downloaded
   again on first use; the old files can be deleted.
 
-- Default chat model updated from Qwen3.5-9B to Qwen3.6-35B-A3B
-  (`unsloth/Qwen3.6-35B-A3B-GGUF`, `Qwen3.6-35B-A3B-UD-IQ4_XS.gguf`, 17.7 GB).
-  It is a mixture-of-experts model with about 3B active parameters per token, so
-  it generates quickly, but it needs about 18 GB of GPU memory. On machines with
-  less, set a smaller model in Settings → Sonar.
+- Default chat model updated from Qwen3.5-9B to Qwen4-35B-A3B
+  (`unsloth/Qwen4-35B-A3B-GGUF`,
+  `UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`). It is a
+  mixture-of-experts model with about 3B active parameters per token, so it
+  generates quickly, but it needs about 21 GB of GPU memory. The download is 32
+  GB in two parts: the model (20.5 GB) and its n-gram table (11.5 GB), which
+  llama.cpp reads from disk as needed. It needs a llama.cpp build that supports
+  Qwen4. On machines with less memory, set a smaller model in Settings → Sonar.
 
 - Models split into several GGUF files (`<name>-00001-of-00002.gguf`) can now be
   used: set the first part as the model file, and Sonar downloads all parts.
