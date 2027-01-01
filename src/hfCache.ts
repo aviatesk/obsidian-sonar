@@ -106,10 +106,29 @@ function listSnapshotCommits(repoDir: string): string[] {
 }
 
 /**
+ * List the files that make up a model: every part of a split GGUF model
+ * (`<name>-00001-of-00002.gguf`), or just the file itself
+ *
+ * llama.cpp is given the first part and loads the others from beside it.
+ */
+export function getModelParts(file: string): string[] {
+  const match = /^(.*-)\d{5}-of-(\d{5})\.gguf$/i.exec(file);
+  if (!match) {
+    return [file];
+  }
+  const [, prefix, count] = match;
+  return Array.from({ length: Number(count) }, (_, i) => {
+    const part = String(i + 1).padStart(5, '0');
+    return `${prefix}${part}-of-${count}.gguf`;
+  });
+}
+
+/**
  * Find a model file in the Hugging Face hub cache
  *
  * Looks in the snapshot that `refs/main` points to first, then in the other
- * snapshots of the repository.
+ * snapshots of the repository. A split model counts as cached only when the
+ * snapshot has all of its parts.
  *
  * @param repo - HuggingFace repository (e.g., "ggml-org/bge-m3-Q8_0-GGUF")
  * @param file - Model filename (e.g., "bge-m3-q8_0.gguf")
@@ -125,9 +144,12 @@ export function findCachedModel(
   const commits = listSnapshotCommits(repoDir).sort((a, b) =>
     a === mainCommit ? -1 : b === mainCommit ? 1 : 0
   );
+  const parts = getModelParts(file);
   for (const commit of commits) {
     const filePath = getSnapshotPath(repoDir, commit, file);
-    if (fs.existsSync(filePath)) {
+    if (
+      parts.every(part => fs.existsSync(getSnapshotPath(repoDir, commit, part)))
+    ) {
       return filePath;
     }
   }
@@ -326,14 +348,61 @@ function getFileSize(filePath: string): number | null {
 }
 
 /**
- * Download a model from HuggingFace into the Hugging Face hub cache
+ * Download one file of a repository to `finalPath`, unless it is there already
  *
  * The file is downloaded to `blobs/<oid>.incomplete` and moved into the
  * snapshot only after its size has been verified, so an interrupted download
  * is never mistaken for a cached model. The next attempt resumes it.
+ */
+async function downloadRepoFile(
+  baseUrl: string,
+  file: string,
+  entry: RepoFileEntry,
+  repoDir: string,
+  finalPath: string,
+  onProgress: (progress: DownloadProgress) => void
+): Promise<void> {
+  if (fs.existsSync(finalPath)) {
+    return;
+  }
+
+  const partialPath = path.join(repoDir, 'blobs', `${entry.oid}.incomplete`);
+  fs.mkdirSync(path.dirname(partialPath), { recursive: true });
+
+  const partialSize = getFileSize(partialPath);
+  if (partialSize !== null && partialSize > entry.size) {
+    fs.unlinkSync(partialPath);
+  }
+  if (getFileSize(partialPath) !== entry.size) {
+    const encodedFile = file.split('/').map(encodeURIComponent).join('/');
+    await curlDownload(
+      `${baseUrl}/${encodedFile}`,
+      partialPath,
+      file,
+      onProgress
+    );
+  }
+
+  const downloadedSize = getFileSize(partialPath);
+  if (downloadedSize !== entry.size) {
+    fs.rmSync(partialPath, { force: true });
+    throw new Error(
+      `Downloaded file has unexpected size: ${downloadedSize} bytes ` +
+        `(expected ${entry.size} bytes)`
+    );
+  }
+
+  fs.mkdirSync(path.dirname(finalPath), { recursive: true });
+  fs.renameSync(partialPath, finalPath);
+}
+
+/**
+ * Download a model from HuggingFace into the Hugging Face hub cache, with all
+ * of its parts when it is split
  *
  * @param repo - HuggingFace repository (e.g., "ggml-org/bge-m3-Q8_0-GGUF")
- * @param file - Model filename (e.g., "bge-m3-q8_0.gguf")
+ * @param file - Model filename (e.g., "bge-m3-q8_0.gguf"), the first part of a
+ *   split model
  * @param onProgress - Optional callback for progress updates
  * @returns Promise that resolves to the cached model path
  */
@@ -348,45 +417,36 @@ export async function downloadModel(
   const commit = parseMainCommit(
     await fetchJson(`${endpoint}/api/models/${repo}/refs`)
   );
-  const entry = parseRepoFileEntry(
-    await fetchJson(
-      `${endpoint}/api/models/${repo}/tree/${commit}?recursive=true`
-    ),
-    file
+  const tree = await fetchJson(
+    `${endpoint}/api/models/${repo}/tree/${commit}?recursive=true`
   );
-  const finalPath = getSnapshotPath(repoDir, commit, file);
+  const parts = getModelParts(file).map(part => ({
+    file: part,
+    entry: parseRepoFileEntry(tree, part),
+  }));
+  const totalSize = parts.reduce((sum, part) => sum + part.entry.size, 0);
 
-  if (!fs.existsSync(finalPath)) {
-    const partialPath = path.join(repoDir, 'blobs', `${entry.oid}.incomplete`);
-    fs.mkdirSync(path.dirname(partialPath), { recursive: true });
-
-    const partialSize = getFileSize(partialPath);
-    if (partialSize !== null && partialSize > entry.size) {
-      fs.unlinkSync(partialPath);
-    }
-    if (getFileSize(partialPath) !== entry.size) {
-      const encodedFile = file.split('/').map(encodeURIComponent).join('/');
-      await curlDownload(
-        `${endpoint}/${repo}/resolve/${commit}/${encodedFile}`,
-        partialPath,
-        file,
-        onProgress
-      );
-    }
-
-    const downloadedSize = getFileSize(partialPath);
-    if (downloadedSize !== entry.size) {
-      fs.rmSync(partialPath, { force: true });
-      throw new Error(
-        `Downloaded file has unexpected size: ${downloadedSize} bytes ` +
-          `(expected ${entry.size} bytes)`
-      );
-    }
-
-    fs.mkdirSync(path.dirname(finalPath), { recursive: true });
-    fs.renameSync(partialPath, finalPath);
+  let finishedSize = 0;
+  for (const part of parts) {
+    const finishedBefore = finishedSize;
+    await downloadRepoFile(
+      `${endpoint}/${repo}/resolve/${commit}`,
+      part.file,
+      part.entry,
+      repoDir,
+      getSnapshotPath(repoDir, commit, part.file),
+      // Report the progress of the whole model, not of each part
+      progress => {
+        const partSize = (progress.percent / 100) * part.entry.size;
+        onProgress?.({
+          ...progress,
+          percent: ((finishedBefore + partSize) / totalSize) * 100,
+        });
+      }
+    );
+    finishedSize += part.entry.size;
   }
 
   writeMainRef(repoDir, commit);
-  return finalPath;
+  return getSnapshotPath(repoDir, commit, file);
 }

@@ -115,15 +115,17 @@ export class ChatView extends ItemView {
 
   /**
    * Extract a short model name from the config
-   * e.g., 'Qwen3.6-35B-A3B-UD-IQ4_XS.gguf' -> 'Qwen3.6-35B-A3B'
+   * e.g., 'UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf' -> 'Qwen4-35B-A3B'
    */
   private getShortModelName(): string {
     const modelFile =
       this.configManager.get('llamaChatModelFile') ||
       DEFAULT_SETTINGS.llamaChatModelFile;
-    // Remove .gguf extension and quantization suffix (e.g., -q8_0, -Q4_K_M, -UD-IQ4_XS)
+    // Remove the folder, the .gguf extension with the part number of a split model,
+    // and the quantization suffix (e.g., -q8_0, -Q4_K_M, -UD-IQ4_XS)
     const baseName = modelFile
-      .replace(/\.gguf$/i, '')
+      .replace(/^.*\//, '')
+      .replace(/(?:-\d{5}-of-\d{5})?\.gguf$/i, '')
       .replace(/(?:[-_]UD)?[-_]I?Q\d+(?:_[a-z0-9]+)*$/i, '');
     // Capitalize first letter of each segment for readability
     return baseName

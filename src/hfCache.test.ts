@@ -17,12 +17,17 @@ import {
   findCachedModel,
   getHfCacheDir,
   getHfEndpoint,
+  getModelParts,
   parseMainCommit,
   parseRepoFileEntry,
 } from './hfCache';
 
 const REPO = 'ggml-org/bge-m3-Q8_0-GGUF';
 const FILE = 'bge-m3-q8_0.gguf';
+const SPLIT_PARTS = [
+  'Q4/model-Q4-00001-of-00002.gguf',
+  'Q4/model-Q4-00002-of-00002.gguf',
+];
 const COMMIT_A = '9eba04c5d75ba5a1595e45de734d36bef4e5cb98';
 const COMMIT_B = '3093af03b1a635e67b084b1d8c03c5f5e020fd05';
 
@@ -60,6 +65,16 @@ describe('getHfEndpoint', () => {
     ).toBe('http://a');
     expect(getHfEndpoint({ HF_ENDPOINT: 'http://b//' })).toBe('http://b');
     expect(getHfEndpoint({})).toBe('https://huggingface.co');
+  });
+});
+
+describe('getModelParts', () => {
+  it('lists every part of a split model', () => {
+    expect(getModelParts(SPLIT_PARTS[0])).toEqual(SPLIT_PARTS);
+  });
+
+  it('returns other files as they are', () => {
+    expect(getModelParts(FILE)).toEqual([FILE]);
   });
 });
 
@@ -110,6 +125,14 @@ describe('findCachedModel', () => {
     addSnapshotFile(COMMIT_B, 'other.gguf');
     setMainRef(COMMIT_B);
     expect(findCachedModel(REPO, FILE, cacheDir)).toBe(filePath);
+  });
+
+  it('finds a split model only when all of its parts are there', () => {
+    const firstPath = addSnapshotFile(COMMIT_A, SPLIT_PARTS[0]);
+    setMainRef(COMMIT_A);
+    expect(findCachedModel(REPO, SPLIT_PARTS[0], cacheDir)).toBeNull();
+    addSnapshotFile(COMMIT_A, SPLIT_PARTS[1]);
+    expect(findCachedModel(REPO, SPLIT_PARTS[0], cacheDir)).toBe(firstPath);
   });
 
   it('follows snapshot symlinks created by llama.cpp', () => {
@@ -222,6 +245,9 @@ describe('downloadModel', () => {
     Array.from({ length: 64 * 1024 }, (_, i) => i % 251)
   );
   const oid = 'c'.repeat(64);
+  // The parts of a split model differ in size, as the progress is weighted by it
+  const splitContents = [content, content.subarray(0, 16 * 1024)];
+  const splitOids = ['e'.repeat(64), 'f'.repeat(64)];
   const repoDirName = 'models--ggml-org--bge-m3-Q8_0-GGUF';
 
   let server: http.Server;
@@ -229,6 +255,10 @@ describe('downloadModel', () => {
   let cacheDir: string;
   let servedSize: number;
   let resolveRequests: Array<string | undefined>;
+  let splitRequests: string[];
+  const splitUrls = SPLIT_PARTS.map(
+    part => `/${REPO}/resolve/${COMMIT_A}/${part}`
+  );
 
   beforeAll(async () => {
     server = http.createServer((req, res) => {
@@ -257,8 +287,18 @@ describe('downloadModel', () => {
               lfs: { oid, size: content.length, pointerSize: 134 },
               path: FILE,
             },
+            ...SPLIT_PARTS.map((part, i) => ({
+              type: 'file',
+              oid: 'd'.repeat(40),
+              size: splitContents[i].length,
+              lfs: { oid: splitOids[i], size: splitContents[i].length },
+              path: part,
+            })),
           ])
         );
+      } else if (splitUrls.includes(url)) {
+        splitRequests.push(url);
+        res.end(splitContents[splitUrls.indexOf(url)]);
       } else if (url === `/${REPO}/resolve/${COMMIT_A}/${FILE}`) {
         resolveRequests.push(req.headers.range);
         const body = content.subarray(0, servedSize);
@@ -289,6 +329,7 @@ describe('downloadModel', () => {
     cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sonar-hf-download-'));
     servedSize = content.length;
     resolveRequests = [];
+    splitRequests = [];
   });
 
   afterEach(() => {
@@ -352,6 +393,34 @@ describe('downloadModel', () => {
     ).rejects.toThrow('unexpected size');
     expect(fs.existsSync(partialPath())).toBe(false);
     expect(findCachedModel(REPO, FILE, cacheDir)).toBeNull();
+  });
+
+  it('downloads every part of a split model', async () => {
+    const percents: number[] = [];
+    const filePath = await downloadModel(
+      REPO,
+      SPLIT_PARTS[0],
+      progress => percents.push(progress.percent),
+      cacheDir,
+      endpoint
+    );
+    const snapshotDir = path.join(cacheDir, repoDirName, 'snapshots', COMMIT_A);
+    expect(filePath).toBe(path.join(snapshotDir, SPLIT_PARTS[0]));
+    SPLIT_PARTS.forEach((part, i) => {
+      const downloaded = fs.readFileSync(path.join(snapshotDir, part));
+      expect(downloaded.equals(splitContents[i])).toBe(true);
+    });
+    expect(findCachedModel(REPO, SPLIT_PARTS[0], cacheDir)).toBe(filePath);
+    expect(percents).toEqual([...percents].sort((a, b) => a - b));
+    expect(percents[percents.length - 1]).toBeCloseTo(100);
+  });
+
+  it('downloads only the missing part of a split model', async () => {
+    const snapshotDir = path.join(cacheDir, repoDirName, 'snapshots', COMMIT_A);
+    fs.mkdirSync(path.join(snapshotDir, 'Q4'), { recursive: true });
+    fs.writeFileSync(path.join(snapshotDir, SPLIT_PARTS[0]), splitContents[0]);
+    await downloadModel(REPO, SPLIT_PARTS[0], undefined, cacheDir, endpoint);
+    expect(splitRequests).toEqual([splitUrls[1]]);
   });
 
   it('reports a file missing from the repository', async () => {

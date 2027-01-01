@@ -26,6 +26,9 @@ Diff:
   it generates quickly, but it needs about 18 GB of GPU memory. On machines with
   less, set a smaller model in Settings → Sonar.
 
+- Models split into several GGUF files (`<name>-00001-of-00002.gguf`) can now be
+  used: set the first part as the model file, and Sonar downloads all parts.
+
 ### Fixed
 
 - An interrupted model download no longer leaves a truncated file that is
